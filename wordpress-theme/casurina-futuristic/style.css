@@ -1,0 +1,47 @@
+/*
+Theme Name: CASURINA FUTURISTIC
+Theme URI: https://casurina.in/
+Author: Casurina Lingerie Redesign Architecture
+Author URI: https://casurina.in/
+Description: Futuristic luxury editorial & interactive 3D showroom theme for Casurina Lingerie. Designed to preserve existing WooCommerce products, variations, customers, orders, coupons, shipping, SEO URLs, and installed payment gateways without modifying the database.
+Version: 1.0.0
+Requires at least: 6.0
+Tested up to: 6.7
+Requires PHP: 7.4
+License: GNU General Public License v2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: casurina-futuristic
+Tags: e-commerce, woocommerce, custom-logo, custom-menu, featured-images, full-width-template, responsive-layout
+*/
+
+/* Base fallback tokens; primary styles live in assets/css/woocommerce.css and compiled React bundle */
+:root {
+  --cf-burgundy: #590b1e;
+  --cf-burgundy-deep: #320813;
+  --cf-burgundy-noir: #1b070f;
+  --cf-champagne: #c8a47e;
+  --cf-champagne-light: #e7d1b6;
+  --cf-ivory: #faf5f0;
+  --cf-ivory-warm: #f3eae2;
+  --cf-blush: #f3e1dd;
+  --cf-rose: #b06e77;
+  --cf-ink: #23131a;
+  --cf-mute: #7a646b;
+  --cf-line: #e6d8d2;
+  --cf-serif: 'Cormorant Garamond', Georgia, serif;
+  --cf-sans: 'Jost', system-ui, -apple-system, sans-serif;
+}
+
+.screen-reader-text {
+  border: 0;
+  clip: rect(1px, 1px, 1px, 1px);
+  clip-path: inset(50%);
+  -webkit-clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  width: 1px;
+  word-wrap: normal !important;
+}
