@@ -28,17 +28,26 @@ export function Reveal({ children, delay = 0, y = 26, className = '' }) {
 export function MaskedHeading({ as = 'h2', children, className = '', delay = 0 }) {
   const Tag = motion[as] || motion.h2;
   return (
-    <span className="mask-wrap">
+    <motion.span
+      className="mask-wrap"
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true, amount: 0.15 }}
+    >
       <Tag
         className={className}
-        initial={{ y: '108%', opacity: 0.25 }}
-        whileInView={{ y: '0%', opacity: 1 }}
-        viewport={{ once: true, amount: 0.3 }}
-        transition={{ duration: 0.85, delay, ease: LUX_EASE }}
+        variants={{
+          hidden: { y: '102%', opacity: 0 },
+          show: {
+            y: '0%',
+            opacity: 1,
+            transition: { duration: 0.85, delay, ease: LUX_EASE },
+          },
+        }}
       >
         {children}
       </Tag>
-    </span>
+    </motion.span>
   );
 }
 

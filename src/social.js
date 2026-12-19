@@ -36,7 +36,7 @@ export const reels = [
   },
   {
     id: 'reel-look-3',
-    poster: '2026/09/1J5A9539.png',
+    poster: '2026/09/1J5A9559.png',
     title: 'Blush Floral Daily Wear',
     caption: 'Breathable cotton hipster paired with soft everyday support.',
     duration: '0:15',

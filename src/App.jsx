@@ -294,9 +294,11 @@ function Shop() {
 
             <div className="discover-right">
               <span className="discover-count">{filtered.length} pieces</span>
-              <label className="sort-wrap">
+              <label className="sort-wrap" htmlFor="catalog-sort">
                 <span className="sr-only">Sort products</span>
                 <select
+                  id="catalog-sort"
+                  name="sort"
                   value={sort}
                   onChange={(e) => setSort(e.target.value)}
                   aria-label="Sort products"

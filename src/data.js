@@ -272,7 +272,7 @@ export const getTheLookItems = [
   },
   {
     id: 'look-3',
-    img: '2026/09/1J5A9539.png',
+    img: '2026/09/1J5A9559.png',
     label: 'Look 03 · Blush Floral Daily',
     productId: '2365',
     tagX: 50,

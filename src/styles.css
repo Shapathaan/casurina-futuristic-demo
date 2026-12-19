@@ -3459,7 +3459,7 @@ h1, h2, h3, h4 {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 18%;
+  object-position: 50% 4%;
   transition: transform 0.65s var(--ease-lux);
 }
 .gtl-card:hover .gtl-stage img { transform: scale(1.05); }
@@ -3606,7 +3606,7 @@ h1, h2, h3, h4 {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 18%;
+  object-position: 50% 4%;
   transition: transform 0.65s var(--ease-lux);
 }
 .reel-kenburns {

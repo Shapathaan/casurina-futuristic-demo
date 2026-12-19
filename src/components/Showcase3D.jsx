@@ -127,11 +127,11 @@ function ExhibitionPiece({ item, index, total, ctl, archTex, poolTex, onSelect }
     if (backMatRef.current) {
       backMatRef.current.opacity = 0.42 + frontFactor * 0.26 + f * 0.28;
     }
-    if (rimMatRef.current) {
-      rimMatRef.current.emissiveIntensity = 0.06 + f * 0.62;
-    }
     if (poolMatRef.current) {
-      poolMatRef.current.opacity = 0.14 + f * 0.5;
+      poolMatRef.current.opacity = 0.06 + f * 0.22;
+    }
+    if (rimMatRef.current) {
+      rimMatRef.current.emissiveIntensity = 0.04 + f * 0.48;
     }
   });
 
@@ -140,36 +140,40 @@ function ExhibitionPiece({ item, index, total, ctl, archTex, poolTex, onSelect }
 
   return (
     <group position={[x, STAGE_TOP, z]} ref={stationRef}>
-      {/* Slim individual exhibition plinth — bottom seated flush at local y = 0 */}
+      {/* Slim individual exhibition plinth — sleek burgundy top with thin champagne bevel ring */}
       <mesh position={[0, 0.03, 0]}>
         <cylinderGeometry args={[0.88, 0.95, 0.06, 48]} />
-        <meshStandardMaterial color="#2a0c16" metalness={0.38} roughness={0.38} />
+        <meshStandardMaterial color="#2a0c16" metalness={0.42} roughness={0.38} />
       </mesh>
-      <mesh position={[0, 0.064, 0]}>
-        <cylinderGeometry args={[0.86, 0.86, 0.014, 48]} />
+      <mesh position={[0, 0.062, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.82, 0.88, 64]} />
         <meshStandardMaterial
           ref={rimMatRef}
-          color="#c8a47c"
-          metalness={0.88}
-          roughness={0.24}
+          color="#cfa980"
+          metalness={0.9}
+          roughness={0.22}
           emissive="#e0b88f"
           emissiveIntensity={0.08}
         />
       </mesh>
-      <mesh position={[0, 0.074, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[1.65, 1.65]} />
+      <mesh position={[0, 0.065, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.82, 48]} />
+        <meshStandardMaterial color="#31101d" metalness={0.28} roughness={0.56} />
+      </mesh>
+      <mesh position={[0, 0.068, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.5, 1.5]} />
         <meshBasicMaterial
           ref={poolMatRef}
-          color="#ecd1b5"
+          color="#e8c8a2"
           transparent
-          opacity={0.2}
+          opacity={0.12}
           depthWrite={false}
           map={poolTex}
         />
       </mesh>
 
       {/* Facing display group: smoothly damped toward viewer — NEVER edge-on */}
-      <group ref={faceRef} position={[0, 0.072, 0]}>
+      <group ref={faceRef} position={[0, 0.065, 0]}>
         {/* Whisper-soft frosted champagne-ivory arch mount */}
         <mesh
           position={[0, backHeight / 2 - 0.04, -0.09]}
