@@ -37,12 +37,16 @@ export const img = (p) => {
 
 const cutList = Object.values(import.meta.glob('./cutouts.json', { eager: true }))[0]?.default || [];
 const cutStems = new Set(cutList.map((f) => f.replace(/\.\w+$/, '')));
+const CUT_ALIASES = {
+  '1J5A8514': '1J5A8514-683x1024', // Product 149 matches existing spotless rose-pink cutout
+};
 
 export const cutUrl = (p) => {
   if (!p) return null;
   const b = p.startsWith('local:') ? p.slice(6) : p.split('/').pop();
   const stem = b.replace(/\.\w+$/, '');
-  return cutStems.has(stem) ? (B || './img/') + 'cut/' + stem + '.webp' : null;
+  const resolved = CUT_ALIASES[stem] || stem;
+  return cutStems.has(resolved) ? (B || './img/') + 'cut/' + resolved + '.webp' : null;
 };
 
 export const LOGO = '2025/12/Casurina-Logo.png';

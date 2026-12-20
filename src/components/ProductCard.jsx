@@ -62,7 +62,7 @@ function ProductCard({
       className={`pcard ${isActive ? 'is-active' : ''} ${cut ? 'pcard--cut' : 'pcard--photo'} pcard--${surface}`}
       initial={{ opacity: 0, y: 28 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
+      viewport={{ once: true, amount: 'some' }}
       transition={{ duration: 0.72, delay: Math.min(index, 5) * 0.06, ease: LUX_EASE }}
       style={{ '--pcard-accent': palette.accent }}
     >
@@ -76,43 +76,33 @@ function ProductCard({
           <div className="pcard-floor-shadow" />
         </div>
 
-        {/* LAYER 2: Product image — pops upward out of Layer 1 while hard-clipped at bottom: 0 */}
+        {/* LAYER 2: Unified pop-out image layer — ALL 25 products have uniform cutouts, hard-clipped at bottom: 0 */}
         <div className="pcard-media">
-          <AnimatePresence mode="wait" initial={false}>
-            {cut ? (
-              <motion.img
-                key={`cut-${galleryIdx}`}
-                src={cut}
-                alt={p.name}
-                className="pcard-img pcard-img--cut"
-                loading="lazy"
-                decoding="async"
-                draggable="false"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.28, ease: LUX_EASE }}
-              />
-            ) : photoUrl ? (
-              <motion.img
-                key={`photo-${galleryIdx}`}
-                src={photoUrl}
-                alt={p.name}
-                className="pcard-img pcard-img--photo"
-                loading="lazy"
-                decoding="async"
-                draggable="false"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.28, ease: LUX_EASE }}
-              />
-            ) : (
-              <div key="ph" className="pcard-placeholder">
-                <span>Photo pending</span>
-              </div>
-            )}
-          </AnimatePresence>
+          {cut ? (
+            <img
+              key={`cut-${galleryIdx}`}
+              src={cut}
+              alt={p.name}
+              className="pcard-img pcard-img--cut"
+              loading="lazy"
+              decoding="async"
+              draggable="false"
+            />
+          ) : photoUrl ? (
+            <img
+              key={`photo-${galleryIdx}`}
+              src={photoUrl}
+              alt={p.name}
+              className="pcard-img pcard-img--photo"
+              loading="lazy"
+              decoding="async"
+              draggable="false"
+            />
+          ) : (
+            <div className="pcard-placeholder">
+              <span>Photo pending</span>
+            </div>
+          )}
         </div>
 
         {/* Floating badges & action controls confined to upper stage */}

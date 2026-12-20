@@ -512,6 +512,8 @@ h1, h2, h3, h4 {
 .hero-bg-glow {
   position: absolute;
   inset: 0;
+  z-index: 1;
+  opacity: 0.42;
   background:
     radial-gradient(circle at 74% 38%, rgba(231, 209, 182, 0.16), transparent 44%),
     radial-gradient(circle at 20% 80%, rgba(181, 115, 123, 0.12), transparent 45%);
@@ -1355,25 +1357,20 @@ h1, h2, h3, h4 {
   transform: translate3d(0, 0, 0) scale(1);
 }
 
-/* Desktop hover pop-out */
+/* Desktop hover pop-out — unified across ALL 25 product cards */
 @media (hover: hover) and (pointer: fine) {
-  .pcard:hover .pcard-img--cut {
-    transform: translate3d(0, -3.5%, 0) scale(1.075);
-    filter: drop-shadow(0 24px 26px rgba(35, 16, 24, 0.28));
-  }
+  .pcard:hover .pcard-img--cut,
   .pcard:hover .pcard-img--photo {
-    transform: translate3d(0, -1.5%, 0) scale(1.045);
+    transform: translate3d(0, -5%, 0) scale(1.08);
+    filter: drop-shadow(0 24px 26px rgba(35, 16, 24, 0.28));
   }
 }
 
 /* Active state (triggered by tap on touch screens or keyboard) */
-.pcard.is-active .pcard-img--cut {
-  transform: translate3d(0, -3.5%, 0) scale(1.07);
-  filter: drop-shadow(0 22px 24px rgba(35, 16, 24, 0.28));
-}
-
+.pcard.is-active .pcard-img--cut,
 .pcard.is-active .pcard-img--photo {
-  transform: translate3d(0, -1.5%, 0) scale(1.04);
+  transform: translate3d(0, -5%, 0) scale(1.08);
+  filter: drop-shadow(0 24px 26px rgba(35, 16, 24, 0.28));
 }
 
 .pcard-placeholder {
@@ -4423,5 +4420,214 @@ h1, h2, h3, h4 {
 @media (prefers-reduced-motion: reduce) {
   .lingerie-cursor {
     display: none !important;
+  }
+}
+
+/* =====================================================================
+   CINEMATIC FABRIC SHADER BACKDROP, MOBILE 3D SHOWROOM & 3D PRODUCT VIEWER
+   ===================================================================== */
+.hero-fabric-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.94;
+}
+.hero-fabric-canvas canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+/* QuickView Studio Photos / Interactive 3D Stage toggle */
+.qv-mode-toggle {
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0.28rem;
+  margin-bottom: 0.75rem;
+  border-radius: 99px;
+  background: var(--ivory-warm);
+  border: 1px solid var(--line);
+}
+.qv-mode-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 99px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  transition: background-color 0.25s var(--ease-lux), color 0.25s var(--ease-lux);
+}
+.qv-mode-toggle button.is-active {
+  background: var(--burgundy);
+  color: var(--ivory);
+}
+
+.pv3d-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  background: #240813;
+}
+.pv3d-wrap:active { cursor: grabbing; }
+.pv3d-wrap canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+.pv3d-loading,
+.pv3d-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: #240813;
+  color: rgba(231, 209, 182, 0.78);
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.pv3d-fallback {
+  background: #fff;
+}
+.pv3d-fallback img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+.pv3d-hud {
+  position: absolute;
+  left: 0.7rem;
+  right: 0.7rem;
+  bottom: 0.7rem;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+}
+.pv3d-hud span {
+  padding: 0.34rem 0.78rem;
+  border-radius: 99px;
+  background: rgba(27, 7, 15, 0.74);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(231, 209, 182, 0.32);
+  color: var(--champagne-light);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* Adaptive mobile & tablet 3D Showroom Ring heights (works on iOS Safari & Android Chrome) */
+@media (max-width: 900px) {
+  .showroom-stage {
+    height: clamp(410px, 66vh, 560px);
+    min-height: 410px;
+  }
+  .showroom-arrow {
+    width: 40px;
+    height: 40px;
+  }
+  .showroom-arrow--prev { left: 0.6rem; }
+  .showroom-arrow--next { right: 0.6rem; }
+  .showroom-hint {
+    font-size: 0.6rem;
+    letter-spacing: 0.14em;
+    bottom: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .showroom-stage {
+    height: clamp(390px, 58vh, 470px);
+    min-height: 390px;
+  }
+  .showroom-arrow {
+    width: 36px;
+    height: 36px;
+  }
+  .qv-mode-toggle {
+    width: 100%;
+  }
+  .qv-mode-toggle button {
+    flex: 1;
+    justify-content: center;
+    padding: 0.45rem 0.6rem;
+  }
+}
+
+/* =====================================================================
+   NIKE-STYLE FLOATING 3D PRODUCT CAROUSEL CONTROLS & CAPTION
+   ===================================================================== */
+.showroom-stage--carousel {
+  height: clamp(390px, 50vw, 560px);
+}
+.showroom-cat-label {
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--champagne-light);
+}
+.showroom-caption .showroom-caption-inner h3 {
+  font-size: clamp(1.45rem, 2.4vw, 2rem);
+  max-width: 34ch;
+  line-height: 1.15;
+}
+.showroom-price-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+.showroom-price-row strong {
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--champagne-light);
+}
+.showroom-price-row s {
+  font-size: 0.88rem;
+  color: rgba(243, 225, 221, 0.5);
+}
+.showroom-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem;
+}
+.showroom-btn {
+  padding: 0.68rem 1.35rem;
+  font-size: 0.72rem;
+}
+button.showroom-mcard {
+  background: transparent;
+  border: 0;
+  text-align: center;
+  padding: 0;
+}
+@media (max-width: 900px) {
+  .showroom-stage--carousel {
+    height: clamp(380px, 58vh, 490px);
+    min-height: 380px;
+  }
+}
+@media (max-width: 480px) {
+  .showroom-stage--carousel {
+    height: clamp(360px, 52vh, 440px);
+    min-height: 360px;
+  }
+  .showroom-cta-row {
+    width: 100%;
+  }
+  .showroom-btn {
+    flex: 1;
+    padding: 0.64rem 0.8rem;
   }
 }

@@ -177,7 +177,7 @@ function Shop() {
 
         <MarqueeBand items={MARQUEE_ITEMS} dark />
 
-        {/* Interactive Luxury 3D Fashion Showroom */}
+        {/* Interactive Nike-style Floating 3D Product Carousel (no rings) */}
         <section id="collections" className="showroom-sec">
           <div className="showroom-head-wrap">
             <SectionHeader
@@ -187,12 +187,12 @@ function Shop() {
                   Curated <em>silhouettes</em>
                 </>
               }
-              sub="Step inside the circular showroom — rotate freely, or select any piece to bring it forward."
+              sub="Floating 3D product gallery — swipe or drag to explore, tap any piece to bring it forward or inspect."
               align="center"
               light
             />
           </div>
-          <Showcase />
+          <Showcase onQuick={handleQuick} />
         </section>
 
         {/* Trending This Week — exact 8 live homepage releases */}

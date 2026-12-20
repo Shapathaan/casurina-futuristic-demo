@@ -1,14 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { cutUrl, img, HERO_PRIMARY, HERO_COMPANION } from '../data.js';
 import { gsap, LUX_EASE, MagneticButton } from './MotionPrimitives.jsx';
+
+const FabricBackdrop = lazy(() => import('./FabricBackdrop.jsx'));
 
 export default function Hero({ onShop, onExplore }) {
   const heroRef = useRef(null);
   const archParallaxRef = useRef(null);
   const modelParallaxRef = useRef(null);
   const vignetteParallaxRef = useRef(null);
+  const pointerRef = useRef({ x: 0.65, y: 0.45 });
 
   const primarySrc = cutUrl(HERO_PRIMARY) || img(HERO_PRIMARY);
   const companionSrc = img(HERO_COMPANION);
@@ -53,11 +56,16 @@ export default function Hero({ onShop, onExplore }) {
   }, []);
 
   const onPointerMove = (e) => {
-    if (e.pointerType !== 'mouse' || !heroRef.current) return;
+    if (!heroRef.current) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const r = heroRef.current.getBoundingClientRect();
-    const mx = ((e.clientX - r.left) / r.width - 0.5) * 2;
-    const my = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    const nx = (e.clientX - r.left) / Math.max(r.width, 1);
+    const ny = (e.clientY - r.top) / Math.max(r.height, 1);
+    pointerRef.current.x = Math.max(0, Math.min(1, nx));
+    pointerRef.current.y = Math.max(0, Math.min(1, 1 - ny));
+    if (e.pointerType !== 'mouse') return;
+    const mx = (nx - 0.5) * 2;
+    const my = (ny - 0.5) * 2;
     heroRef.current.style.setProperty('--hx', mx.toFixed(3));
     heroRef.current.style.setProperty('--hy', my.toFixed(3));
   };
@@ -76,6 +84,10 @@ export default function Hero({ onShop, onExplore }) {
       onPointerLeave={onPointerLeave}
       aria-label="Casurina seasonal campaign"
     >
+      {/* Flowing GPU-friendly silk/satin shader backdrop (runs on mobile & desktop, pauses offscreen) */}
+      <Suspense fallback={null}>
+        <FabricBackdrop hostRef={heroRef} pointerRef={pointerRef} />
+      </Suspense>
       {/* Subtle architectural burgundy silk illumination & watermark */}
       <div className="hero-bg-glow" aria-hidden="true" />
       <div className="hero-watermark" aria-hidden="true">CASURINA</div>

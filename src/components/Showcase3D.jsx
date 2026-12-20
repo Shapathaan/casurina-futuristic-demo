@@ -1,453 +1,375 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Environment, Lightformer, MeshReflectorMaterial, useTexture } from '@react-three/drei';
+import { useTexture } from '@react-three/drei';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { getAdaptiveDpr } from '../utils/webgl.js';
 
-const RADIUS = 3.2;
-const ITEM_HEIGHT = 2.7;
-const MAX_ITEM_WIDTH = 1.9;
-const STAGE_TOP = 0.065;
-const TAU = Math.PI * 2;
-const AUTO_SPEED = 0.14; // calm, museum-paced slow rotation (rad/s)
+// Signed shortest offset around a circular carousel of length N, in [-N/2, +N/2]
+function wrapOffset(raw, n) {
+  let d = ((raw % n) + n) % n;
+  if (d > n / 2) d -= n;
+  return d;
+}
 
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Create a rounded rectangular card geometry once and share across all product cards
+function createRoundedCardGeo(w, h, r) {
+  const s = new THREE.Shape();
+  const hw = w / 2;
+  const hh = h / 2;
+  s.moveTo(-hw + r, -hh);
+  s.lineTo(hw - r, -hh);
+  s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+  s.lineTo(hw, hh - r);
+  s.quadraticCurveTo(hw, hh, hw - r, hh);
+  s.lineTo(-hw + r, hh);
+  s.quadraticCurveTo(-hw, hh, -hw, hh - r);
+  s.lineTo(-hw, -hh + r);
+  s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
 
-// Soft warm ivory-champagne arched silhouette glow texture (keeps dark garments luminous against burgundy chamber)
-function createArchGlowTexture() {
+  const geo = new THREE.ShapeGeometry(s, 14);
+  // Normalize UVs cleanly to [0..1]
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, (pos.getX(i) + hw) / w, (pos.getY(i) + hh) / h);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+// Subtle gradient card backdrop texture matching Casurina's blush/champagne/mauve palette
+function createCardBackdropTexture(topHex, botHex) {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 384;
   const ctx = c.getContext('2d');
 
-  // Arched soft vertical plate
-  const w = c.width;
-  const h = c.height;
-  ctx.clearRect(0, 0, w, h);
+  const g = ctx.createLinearGradient(0, 0, 0, 384);
+  g.addColorStop(0, topHex);
+  g.addColorStop(1, botHex);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 384);
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(28, h - 10);
-  ctx.lineTo(28, w * 0.5 + 10);
-  ctx.arc(w / 2, w * 0.5 + 10, w / 2 - 28, Math.PI, 0, false);
-  ctx.lineTo(w - 28, h - 10);
-  ctx.closePath();
-
-  const grad = ctx.createLinearGradient(0, 24, 0, h);
-  grad.addColorStop(0, 'rgba(247, 232, 222, 0.42)');
-  grad.addColorStop(0.45, 'rgba(235, 206, 194, 0.28)');
-  grad.addColorStop(0.85, 'rgba(186, 140, 128, 0.12)');
-  grad.addColorStop(1, 'rgba(120, 62, 74, 0.02)');
-  ctx.fillStyle = grad;
-  ctx.fill();
+  // Soft studio light pool behind the garment (no distracting rings or wireframes)
+  const rg = ctx.createRadialGradient(128, 160, 12, 128, 160, 175);
+  rg.addColorStop(0, 'rgba(255, 252, 248, 0.56)');
+  rg.addColorStop(1, 'rgba(255, 252, 248, 0)');
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, 256, 384);
 
   // Whisper-thin champagne hairline border
-  ctx.strokeStyle = 'rgba(223, 194, 158, 0.52)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.restore();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, 236, 364);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-// Soft radial ground glow texture for spotlight pooling on dais
-function createPoolTexture() {
+// Soft elliptical drop shadow under each floating card
+function createShadowTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
-  c.height = 256;
+  c.height = 128;
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 128);
-  g.addColorStop(0, 'rgba(236, 206, 178, 0.45)');
-  g.addColorStop(0.42, 'rgba(202, 148, 134, 0.18)');
-  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  const g = ctx.createRadialGradient(128, 64, 6, 128, 64, 118);
+  g.addColorStop(0, 'rgba(10, 2, 6, 0.62)');
+  g.addColorStop(0.5, 'rgba(10, 2, 6, 0.24)');
+  g.addColorStop(1, 'rgba(10, 2, 6, 0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 256, 128);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-function ExhibitionPiece({ item, index, total, ctl, archTex, poolTex, onSelect }) {
+const CARD_W = 2.08;
+const CARD_H = 2.86;
+const IMG_BOX_W = 1.96;
+const IMG_BOX_H = 2.74;
+
+function FloatingProductCard({
+  item,
+  index,
+  total,
+  ctl,
+  cardGeo,
+  shadowTex,
+  onCardClick,
+}) {
   const texture = useTexture(item.url);
-  const stationRef = useRef();
-  const faceRef = useRef();
-  const figMatRef = useRef();
-  const backMatRef = useRef();
-  const rimMatRef = useRef();
-  const poolMatRef = useRef();
-  const smoothFocus = useRef(index === 0 ? 1 : 0);
+  const groupRef = useRef();
+  const cardMatRef = useRef();
+  const imgRef = useRef();
+  const imgMatRef = useRef();
+  const shadowRef = useRef();
+  const shadowMatRef = useRef();
 
-  const aspect = texture.image ? texture.image.width / texture.image.height : 0.67;
-  let height = ITEM_HEIGHT;
-  let width = height * aspect;
-  if (width > MAX_ITEM_WIDTH) {
-    width = MAX_ITEM_WIDTH;
-    height = width / aspect;
-  }
-
-  const slotAngle = (index * TAU) / total;
-  const x = Math.sin(slotAngle) * RADIUS;
-  const z = Math.cos(slotAngle) * RADIUS;
+  const backdropTex = useMemo(
+    () => createCardBackdropTexture(item.topColor, item.botColor),
+    [item.topColor, item.botColor]
+  );
 
   useEffect(() => {
     if (texture) {
-      texture.anisotropy = 4;
       texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
     }
-  }, [texture]);
+    return () => backdropTex.dispose();
+  }, [texture, backdropTex]);
 
-  useFrame(({ camera }, dt) => {
-    const rotY = ctl.angle;
-    const worldAngle = wrap(slotAngle + rotY);
-    const frontFactor = (Math.cos(worldAngle) + 1) * 0.5; // 1 at front, 0 at back
-    const sharpFocus = Math.pow(Math.max(0, Math.cos(worldAngle)), 2.8);
-    smoothFocus.current += (sharpFocus - smoothFocus.current) * Math.min(1, dt * 6);
-    const f = smoothFocus.current;
+  // Preserve original aspect ratio strictly — never distort product photography
+  const aspect = texture.image ? texture.image.width / texture.image.height : 0.67;
+  let drawH = IMG_BOX_H;
+  let drawW = drawH * aspect;
+  if (drawW > IMG_BOX_W) {
+    drawW = IMG_BOX_W;
+    drawH = drawW / aspect;
+  }
+  // Anchor bottom cleanly onto the card base floor (y = -CARD_H / 2 + 0.04)
+  const imgBottomY = -CARD_H / 2 + 0.04 + drawH / 2;
 
-    // World position to orient figure smoothly toward camera so it never rotates edge-on
-    const wx = Math.sin(slotAngle + rotY) * RADIUS;
-    const wz = Math.cos(slotAngle + rotY) * RADIUS;
-    const yawToCam = Math.atan2(camera.position.x - wx, camera.position.z - wz);
-    const sculpturalYaw = yawToCam * 0.9 + Math.sin(worldAngle) * 0.16;
-    if (faceRef.current) {
-      faceRef.current.rotation.y = sculpturalYaw - rotY;
+  useFrame(({ clock, size }, dt) => {
+    const group = groupRef.current;
+    if (!group) return;
+    const safeDt = Math.min(dt, 0.05);
+
+    const offset = wrapOffset(index - ctl.pos, total);
+    const absOff = Math.abs(offset);
+
+    if (absOff > 3.15) {
+      group.visible = false;
+      return;
+    }
+    group.visible = true;
+
+    const portAspect = size.width / Math.max(size.height, 1);
+    const spacing = portAspect < 0.72 ? 1.82 : portAspect < 1.05 ? 2.15 : 2.38;
+
+    // Reference-inspired floating 3D fanned card layout:
+    // Center card rises forward largest & upright; flanking cards tuck behind in Z with gentle Y-angle & editorial cant.
+    const activeEase = Math.max(0, 1 - absOff * 0.9);
+    const activePop = activeEase * activeEase;
+
+    const targetX = offset * spacing * (1 - Math.min(absOff, 3) * 0.075);
+    const targetZ = -Math.pow(absOff, 1.28) * 1.38 + activePop * 0.78;
+    const floatY = Math.sin(clock.elapsedTime * 1.15 + index * 1.3) * (0.025 + activePop * 0.03);
+    const targetY = floatY + activePop * 0.08 - absOff * 0.06;
+
+    const targetRotY = THREE.MathUtils.clamp(-offset * 0.34, -0.68, 0.68);
+    const targetRotZ = THREE.MathUtils.clamp(-offset * 0.045, -0.095, 0.095);
+    const targetScale = 0.9 + activePop * 0.17 - Math.min(absOff, 2.8) * 0.1;
+
+    const k = Math.min(1, safeDt * 14);
+    group.position.x += (targetX - group.position.x) * k;
+    group.position.y += (targetY - group.position.y) * k;
+    group.position.z += (targetZ - group.position.z) * k;
+    group.rotation.y += (targetRotY - group.rotation.y) * k;
+    group.rotation.z += (targetRotZ - group.rotation.z) * k;
+
+    const nextS = group.scale.x + (targetScale - group.scale.x) * k;
+    group.scale.setScalar(nextS);
+
+    // Subtle pop-out elevation of the product image forward from the rounded backdrop slab
+    if (imgRef.current) {
+      const targetPopZ = item.cut ? 0.14 + activePop * 0.1 : 0.03;
+      imgRef.current.position.z += (targetPopZ - imgRef.current.position.z) * k;
     }
 
-    // Subtle scale response for the featured front silhouette, bottom always flush on stage
-    const scale = 0.87 + frontFactor * 0.08 + f * 0.11;
-    if (stationRef.current) {
-      stationRef.current.scale.setScalar(scale);
-      stationRef.current.position.y = STAGE_TOP;
+    // Smooth depth falloff opacity (center 100%, flanking ~88%, outer ~56%)
+    const depthAlpha = THREE.MathUtils.clamp(1.06 - absOff * 0.25, 0, 1);
+    const finalAlpha = Math.pow(depthAlpha, 1.05);
+
+    if (cardMatRef.current) cardMatRef.current.opacity = finalAlpha;
+    if (imgMatRef.current) imgMatRef.current.opacity = finalAlpha;
+    if (shadowMatRef.current) {
+      shadowMatRef.current.opacity = finalAlpha * (0.42 + activePop * 0.22);
+    }
+    if (shadowRef.current) {
+      shadowRef.current.scale.setScalar(0.92 + activePop * 0.14);
     }
 
-    if (figMatRef.current) {
-      figMatRef.current.opacity = 0.62 + frontFactor * 0.22 + f * 0.16;
-    }
-    if (backMatRef.current) {
-      backMatRef.current.opacity = 0.42 + frontFactor * 0.26 + f * 0.28;
-    }
-    if (poolMatRef.current) {
-      poolMatRef.current.opacity = 0.06 + f * 0.22;
-    }
-    if (rimMatRef.current) {
-      rimMatRef.current.emissiveIntensity = 0.04 + f * 0.48;
-    }
+    // Explicit render order prevents alpha-sorting artifacts between overlapping cutout edges
+    group.renderOrder = Math.round(100 - absOff * 20);
   });
 
-  const backWidth = Math.max(width * 1.14, 1.56);
-  const backHeight = height * 1.07;
-
   return (
-    <group position={[x, STAGE_TOP, z]} ref={stationRef}>
-      {/* Slim individual exhibition plinth — sleek burgundy top with thin champagne bevel ring */}
-      <mesh position={[0, 0.03, 0]}>
-        <cylinderGeometry args={[0.88, 0.95, 0.06, 48]} />
-        <meshStandardMaterial color="#2a0c16" metalness={0.42} roughness={0.38} />
-      </mesh>
-      <mesh position={[0, 0.062, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.82, 0.88, 64]} />
-        <meshStandardMaterial
-          ref={rimMatRef}
-          color="#cfa980"
-          metalness={0.9}
-          roughness={0.22}
-          emissive="#e0b88f"
-          emissiveIntensity={0.08}
-        />
-      </mesh>
-      <mesh position={[0, 0.065, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.82, 48]} />
-        <meshStandardMaterial color="#31101d" metalness={0.28} roughness={0.56} />
-      </mesh>
-      <mesh position={[0, 0.068, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[1.5, 1.5]} />
+    <group
+      ref={groupRef}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!ctl.moved) onCardClick(index);
+      }}
+      onPointerOver={(e) => {
+        if (e.pointerType !== 'mouse') return;
+        e.stopPropagation();
+        ctl.hoveringItem = true;
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        ctl.hoveringItem = false;
+        document.body.style.cursor = '';
+      }}
+    >
+      {/* Rounded luxury gradient card backdrop (no rings, no wireframes) */}
+      <mesh geometry={cardGeo}>
         <meshBasicMaterial
-          ref={poolMatRef}
-          color="#e8c8a2"
+          ref={cardMatRef}
+          map={backdropTex}
           transparent
-          opacity={0.12}
+          opacity={1}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* Authentic Casurina product cutout popping gently forward in Z-depth */}
+      <mesh ref={imgRef} position={[0, imgBottomY, item.cut ? 0.18 : 0.03]}>
+        <planeGeometry args={[drawW, drawH]} />
+        <meshBasicMaterial
+          ref={imgMatRef}
+          map={texture}
+          transparent
+          alphaTest={item.cut ? 0.05 : 0}
+          opacity={1}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* Subtle hovering drop shadow directly beneath the floating card */}
+      <mesh
+        ref={shadowRef}
+        position={[0, -CARD_H / 2 - 0.28, -0.18]}
+        rotation={[-Math.PI / 2, 0, 0]}
+      >
+        <planeGeometry args={[CARD_W * 1.15, 0.95]} />
+        <meshBasicMaterial
+          ref={shadowMatRef}
+          map={shadowTex}
+          transparent
           depthWrite={false}
-          map={poolTex}
+          opacity={0.45}
         />
-      </mesh>
-
-      {/* Facing display group: smoothly damped toward viewer — NEVER edge-on */}
-      <group ref={faceRef} position={[0, 0.065, 0]}>
-        {/* Whisper-soft frosted champagne-ivory arch mount */}
-        <mesh
-          position={[0, backHeight / 2 - 0.04, -0.09]}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (!ctl.moved) onSelect(index);
-          }}
-        >
-          <planeGeometry args={[backWidth, backHeight]} />
-          <meshBasicMaterial
-            ref={backMatRef}
-            map={archTex}
-            transparent
-            opacity={0.7}
-            depthWrite={false}
-          />
-        </mesh>
-
-        {/* Authentic Casurina transparent cutout silhouette */}
-        <mesh
-          position={[0, height / 2, 0.02]}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (!ctl.moved) onSelect(index);
-          }}
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            ctl.hoveringItem = true;
-            document.body.style.cursor = 'pointer';
-          }}
-          onPointerOut={() => {
-            ctl.hoveringItem = false;
-            document.body.style.cursor = '';
-          }}
-        >
-          <planeGeometry args={[width, height]} />
-          <meshBasicMaterial
-            ref={figMatRef}
-            map={texture}
-            transparent
-            alphaTest={item.cut ? 0.08 : 0}
-            opacity={0.95}
-            toneMapped={false}
-          />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
-function CentralDais({ poolTex }) {
-  return (
-    <group>
-      {/* Reflective dark-stone architectural showroom floor (256px blur-pass for 60fps efficiency) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.26, 0]}>
-        <circleGeometry args={[20, 72]} />
-        <MeshReflectorMaterial
-          blur={[160, 60]}
-          resolution={256}
-          mixBlur={0.92}
-          mixStrength={0.68}
-          roughness={0.82}
-          depthScale={0.35}
-          minDepthThreshold={0.4}
-          maxDepthThreshold={1.4}
-          color="#1a0910"
-          metalness={0.32}
-          mirror={0.28}
-        />
-      </mesh>
-
-      {/* Outer stepped lacquer dais */}
-      <mesh position={[0, -0.14, 0]}>
-        <cylinderGeometry args={[4.58, 4.82, 0.24, 96]} />
-        <meshStandardMaterial color="#270b15" metalness={0.45} roughness={0.36} />
-      </mesh>
-
-      {/* Brushed champagne gold collar */}
-      <mesh position={[0, -0.005, 0]}>
-        <cylinderGeometry args={[4.5, 4.55, 0.045, 96]} />
-        <meshStandardMaterial color="#c9a57e" metalness={0.92} roughness={0.22} />
-      </mesh>
-
-      {/* Inner velvet-burgundy exhibition stage */}
-      <mesh position={[0, 0.035, 0]}>
-        <cylinderGeometry args={[4.2, 4.3, 0.06, 96]} />
-        <meshStandardMaterial color="#3b1020" metalness={0.22} roughness={0.62} />
-      </mesh>
-
-      {/* Fine recessed champagne track ring */}
-      <mesh position={[0, 0.068, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[RADIUS - 0.025, RADIUS + 0.025, 128]} />
-        <meshStandardMaterial
-          color="#d8b994"
-          metalness={0.88}
-          roughness={0.24}
-          emissive="#c99f77"
-          emissiveIntensity={0.45}
-        />
-      </mesh>
-
-      {/* Subtle warm spotlight pool right at the front featured station */}
-      <mesh position={[0, 0.072, RADIUS]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[4.2, 3.6]} />
-        <meshBasicMaterial map={poolTex} transparent depthWrite={false} opacity={0.72} />
-      </mesh>
-
-      {/* Minimalist central sculptural atelier plinth */}
-      <group position={[0, 0.06, 0]}>
-        <mesh position={[0, 0.22, 0]}>
-          <cylinderGeometry args={[1.05, 1.32, 0.44, 64]} />
-          <meshStandardMaterial color="#2a0d17" metalness={0.42} roughness={0.42} />
-        </mesh>
-        <mesh position={[0, 0.45, 0]}>
-          <cylinderGeometry args={[1.02, 1.04, 0.035, 64]} />
-          <meshStandardMaterial color="#cba780" metalness={0.9} roughness={0.22} />
-        </mesh>
-        <mesh position={[0, 0.85, 0]}>
-          <cylinderGeometry args={[0.38, 0.62, 0.82, 64]} />
-          <meshStandardMaterial color="#3e1121" metalness={0.35} roughness={0.46} />
-        </mesh>
-        <mesh position={[0, 1.28, 0]}>
-          <cylinderGeometry args={[0.42, 0.42, 0.04, 64]} />
-          <meshStandardMaterial color="#cfa981" metalness={0.92} roughness={0.2} />
-        </mesh>
-        <mesh position={[0, 1.32, 0]}>
-          <cylinderGeometry args={[0.26, 0.36, 0.08, 48]} />
-          <meshStandardMaterial color="#250b14" metalness={0.48} roughness={0.35} />
-        </mesh>
-      </group>
-
-      {/* Subtle curved showroom cove wall far behind for cinematic depth */}
-      <mesh position={[0, 3.8, -1]} rotation={[0, Math.PI * 0.42, 0]}>
-        <cylinderGeometry args={[10.8, 10.8, 9, 72, 1, true, 0, Math.PI * 1.16]} />
-        <meshStandardMaterial color="#230913" roughness={0.86} metalness={0.08} side={THREE.BackSide} />
       </mesh>
     </group>
   );
 }
 
-function ShowroomStage({ items, ctl, onActive, onSelect }) {
-  const carouselRef = useRef();
+function CarouselRig({ items, ctl, onActive, onCardClick, mobile }) {
+  const cardGeo = useMemo(() => createRoundedCardGeo(CARD_W, CARD_H, 0.14), []);
+  const shadowTex = useMemo(() => createShadowTexture(), []);
   const lastActive = useRef(-1);
-  const archTex = useMemo(() => createArchGlowTexture(), []);
-  const poolTex = useMemo(() => createPoolTexture(), []);
 
   useEffect(() => {
     return () => {
-      archTex.dispose();
-      poolTex.dispose();
+      cardGeo.dispose();
+      shadowTex.dispose();
       document.body.style.cursor = '';
     };
-  }, [archTex, poolTex]);
+  }, [cardGeo, shadowTex]);
 
-  useFrame(({ pointer, camera }, dt) => {
+  useFrame(({ camera, size, pointer }, dt) => {
     const safeDt = Math.min(dt, 0.05);
-    const now = performance.now();
+    const n = items.length;
 
-    if (!ctl.dragging && !ctl.tweening) {
-      if (Math.abs(ctl.vel) > 0.001) {
-        ctl.angle += ctl.vel * safeDt;
-        ctl.vel *= Math.pow(0.08, safeDt);
-      } else {
+    // Inertial coasting after drag/swipe release
+    if (!ctl.dragging && !ctl.tweening && Math.abs(ctl.vel) > 0.002) {
+      ctl.pos += ctl.vel * safeDt;
+      ctl.vel *= Math.pow(0.05, safeDt);
+      if (Math.abs(ctl.vel) <= 0.12) {
         ctl.vel = 0;
-        const paused = document.hidden || ctl.hovering || ctl.hoveringItem || now < ctl.pausedUntil;
-        if (!paused) {
-          ctl.angle += AUTO_SPEED * safeDt;
-        }
+        ctl.requestSnap?.();
       }
     }
 
-    if (carouselRef.current) {
-      carouselRef.current.rotation.y = ctl.angle;
+    // Adaptive responsive camera framing across 1920x1080 -> 390x844
+    const aspect = size.width / Math.max(size.height, 1);
+    const baseZ = aspect < 0.7 ? 7.6 : aspect < 1.0 ? 7.2 : aspect < 1.35 ? 6.8 : 6.45;
+    const baseFov = aspect < 0.7 ? 42 : 36;
+    if (Math.abs(camera.fov - baseFov) > 0.2) {
+      camera.fov += (baseFov - camera.fov) * Math.min(1, safeDt * 6);
+      camera.updateProjectionMatrix();
     }
 
-    // Smooth cinematic camera drift responsive to pointer + subtle front framing
-    const targetX = pointer.x * 0.52;
-    const targetY = 1.92 + pointer.y * 0.16;
-    const targetZ = ctl.tweening ? 9.55 : 9.25;
-    camera.position.x += (targetX - camera.position.x) * Math.min(1, safeDt * 2.2);
-    camera.position.y += (targetY - camera.position.y) * Math.min(1, safeDt * 2.2);
-    camera.position.z += (targetZ - camera.position.z) * Math.min(1, safeDt * 2.0);
-    camera.lookAt(0, 1.38, 0.45);
+    const px = mobile ? 0 : pointer.x * 0.28;
+    const py = mobile ? 0 : pointer.y * 0.14;
+    camera.position.x += (px - camera.position.x) * Math.min(1, safeDt * 3);
+    camera.position.y += (0.06 + py - camera.position.y) * Math.min(1, safeDt * 3);
+    camera.position.z += (baseZ - camera.position.z) * Math.min(1, safeDt * 3);
+    camera.lookAt(0, -0.02, 0);
 
-    // Compute closest front-facing item
-    let best = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < items.length; i++) {
-      const d = Math.abs(wrap((i * TAU) / items.length + ctl.angle));
-      if (d < bestDist) {
-        bestDist = d;
-        best = i;
-      }
-    }
-    if (best !== lastActive.current) {
-      lastActive.current = best;
-      ctl.activeIndex = best;
-      onActive(best);
+    // Track closest active product index
+    const nearest = ((Math.round(ctl.pos) % n) + n) % n;
+    if (nearest !== lastActive.current) {
+      lastActive.current = nearest;
+      ctl.activeIndex = nearest;
+      onActive(nearest);
     }
   });
 
   return (
     <>
-      <color attach="background" args={['#1b070f']} />
-      <fog attach="fog" args={['#1b070f', 11.5, 22]} />
+      <color attach="background" args={['#1a060e']} />
+      <fog attach="fog" args={['#1a060e', 9.5, 16]} />
 
-      {/* Restrained luxury burgundy & champagne studio lighting */}
-      <ambientLight intensity={0.6} color="#f1dfd7" />
-      <directionalLight position={[4.5, 7.5, 6.5]} intensity={2.2} color="#fff1e2" />
-      <directionalLight position={[-5.2, 4.2, -3.5]} intensity={1.1} color="#c97486" />
-      <pointLight position={[0, 3.8, 5.4]} intensity={14} distance={14} decay={2} color="#f8dfc4" />
-      <pointLight position={[0, 3.2, -2.4]} intensity={12} distance={12} decay={2} color="#d68b9b" />
-
-      {/* Procedural offline reflections — zero CDN HDR dependencies */}
-      <Environment resolution={256} frames={1} environmentIntensity={0.6}>
-        <Lightformer
-          form="rect"
-          intensity={2.2}
-          position={[0, 6, 4]}
-          scale={[10, 4, 1]}
-          rotation={[Math.PI / 2.6, 0, 0]}
-          color="#fff1e0"
+      {items.map((item, i) => (
+        <FloatingProductCard
+          key={item.id}
+          item={item}
+          index={i}
+          total={items.length}
+          ctl={ctl}
+          cardGeo={cardGeo}
+          shadowTex={shadowTex}
+          onCardClick={onCardClick}
         />
-        <Lightformer
-          form="rect"
-          intensity={1.4}
-          position={[-7, 3, -1]}
-          scale={[6, 5, 1]}
-          rotation={[0, Math.PI / 2, 0]}
-          color="#c76d82"
-        />
-        <Lightformer
-          form="rect"
-          intensity={1.2}
-          position={[7, 3, 1]}
-          scale={[6, 5, 1]}
-          rotation={[0, -Math.PI / 2, 0]}
-          color="#e8c398"
-        />
-      </Environment>
-
-      <CentralDais poolTex={poolTex} />
-
-      <group ref={carouselRef}>
-        {items.map((item, i) => (
-          <ExhibitionPiece
-            key={item.id}
-            item={item}
-            index={i}
-            total={items.length}
-            ctl={ctl}
-            archTex={archTex}
-            poolTex={poolTex}
-            onSelect={onSelect}
-          />
-        ))}
-      </group>
+      ))}
     </>
   );
 }
 
-export default function Showcase3D({ items, ctl, onActive, onSelect, inView = true }) {
+export default function Showcase3D({
+  items,
+  ctl,
+  onActive,
+  onCardClick,
+  inView = true,
+  mobile = false,
+  onContextLost,
+}) {
   return (
     <Canvas
       frameloop={inView ? 'always' : 'demand'}
-      dpr={[1, 1.25]}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
-      camera={{ position: [0, 1.92, 9.25], fov: 35, near: 0.1, far: 45 }}
+      dpr={getAdaptiveDpr(mobile)}
+      gl={{
+        antialias: true,
+        powerPreference: 'default',
+        preserveDrawingBuffer: false,
+      }}
+      camera={{
+        position: [0, 0.06, mobile ? 7.6 : 6.45],
+        fov: mobile ? 42 : 36,
+        near: 0.1,
+        far: 32,
+      }}
       onCreated={({ gl }) => {
-        gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.05;
+        gl.domElement.addEventListener(
+          'webglcontextlost',
+          (ev) => {
+            ev.preventDefault();
+            if (onContextLost) onContextLost();
+          },
+          { once: true }
+        );
       }}
     >
-      <ShowroomStage items={items} ctl={ctl} onActive={onActive} onSelect={onSelect} />
+      <CarouselRig
+        items={items}
+        ctl={ctl}
+        onActive={onActive}
+        onCardClick={onCardClick}
+        mobile={mobile}
+      />
     </Canvas>
   );
 }

@@ -17,7 +17,7 @@ export function Reveal({ children, delay = 0, y = 26, className = '' }) {
       className={className}
       initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.16 }}
+      viewport={{ once: true, amount: 'some' }}
       transition={{ duration: 0.75, delay, ease: LUX_EASE }}
     >
       {children}
@@ -32,7 +32,7 @@ export function MaskedHeading({ as = 'h2', children, className = '', delay = 0 }
       className="mask-wrap"
       initial="hidden"
       whileInView="show"
-      viewport={{ once: true, amount: 0.15 }}
+      viewport={{ once: true, amount: 'some' }}
     >
       <Tag
         className={className}
@@ -60,7 +60,7 @@ export function SectionHeader({ eyebrow, title, sub, align = 'left', light = fal
             className="eyebrow"
             initial={{ opacity: 0, y: 12 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.4 }}
+            viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.6, ease: LUX_EASE }}
           >
             <span className="eyebrow-rule" aria-hidden="true" />
@@ -73,7 +73,7 @@ export function SectionHeader({ eyebrow, title, sub, align = 'left', light = fal
             className="sec-sub"
             initial={{ opacity: 0, y: 14 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.4 }}
+            viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.7, delay: 0.12, ease: LUX_EASE }}
           >
             {sub}
@@ -85,7 +85,7 @@ export function SectionHeader({ eyebrow, title, sub, align = 'left', light = fal
           className="sec-head-action"
           initial={{ opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.4 }}
+          viewport={{ once: true, amount: 'some' }}
           transition={{ duration: 0.65, delay: 0.18, ease: LUX_EASE }}
         >
           {action}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
@@ -12,10 +12,14 @@ import {
   Tag,
   ArrowRight,
   ArrowUpRight,
+  Box,
+  Images,
 } from 'lucide-react';
 import { useCart } from '../store.jsx';
-import { img, inr, discountPct, products, PAYMENT_BADGES } from '../data.js';
+import { cutUrl, img, inr, discountPct, products, PAYMENT_BADGES } from '../data.js';
 import { LUX_EASE } from './MotionPrimitives.jsx';
+
+const ProductViewer3D = lazy(() => import('./ProductViewer3D.jsx'));
 
 export const ProductThumb = ({ p, className = '' }) =>
   p?.img ? (
@@ -315,16 +319,20 @@ export function QuickView({ p, onClose, onAdded }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [size, setSize] = useState('');
   const [color, setColor] = useState('');
+  const [viewMode, setViewMode] = useState('gallery');
 
   useEffect(() => {
     setQty(1);
     setActiveIdx(0);
+    setViewMode('gallery');
     setSize(p?.sizes?.[0] || '');
     setColor(p?.colors?.[0] || '');
   }, [p]);
 
   const gallery = p?.gallery?.length ? p.gallery : p?.img ? [p.img] : [];
-  const activeUrl = gallery[activeIdx] ? img(gallery[activeIdx]) : null;
+  const activeRaw = gallery[activeIdx] || p?.img;
+  const activeUrl = activeRaw ? img(activeRaw) : null;
+  const activeCut = activeIdx === 0 ? cutUrl(p?.img) : cutUrl(activeRaw);
   const pct = p ? discountPct(p.price, p.was) : 0;
   const wished = p ? isWished(p.id) : false;
 
@@ -333,25 +341,64 @@ export function QuickView({ p, onClose, onAdded }) {
       {p && (
         <div className="qv-layout">
           <div className="qv-gallery">
+            <div className="qv-mode-toggle" role="tablist" aria-label="View mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'gallery'}
+                className={viewMode === 'gallery' ? 'is-active' : ''}
+                onClick={() => setViewMode('gallery')}
+              >
+                <Images size={13} strokeWidth={1.7} />
+                <span>Studio Photos</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === '3d'}
+                className={viewMode === '3d' ? 'is-active' : ''}
+                onClick={() => setViewMode('3d')}
+              >
+                <Box size={13} strokeWidth={1.7} />
+                <span>3D Stage</span>
+              </button>
+            </div>
+
             <div className="qv-stage">
-              <AnimatePresence mode="wait">
-                {activeUrl ? (
-                  <motion.img
-                    key={activeUrl}
-                    src={activeUrl}
-                    alt={`${p.name} view ${activeIdx + 1}`}
-                    className="qv-main-img"
-                    initial={{ opacity: 0, scale: 0.97 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 1.02 }}
-                    transition={{ duration: 0.3, ease: LUX_EASE }}
+              {viewMode === '3d' ? (
+                <Suspense
+                  fallback={
+                    <div className="pv3d-loading">
+                      <span>Loading interactive 3D stage…</span>
+                    </div>
+                  }
+                >
+                  <ProductViewer3D
+                    product={p}
+                    imageUrl={activeCut || activeUrl}
+                    isCutout={Boolean(activeCut)}
                   />
-                ) : (
-                  <div key="empty" className="ph-tile qv-main-img">
-                    <span>Photo pending</span>
-                  </div>
-                )}
-              </AnimatePresence>
+                </Suspense>
+              ) : (
+                <AnimatePresence mode="wait">
+                  {activeUrl ? (
+                    <motion.img
+                      key={activeUrl}
+                      src={activeUrl}
+                      alt={`${p.name} view ${activeIdx + 1}`}
+                      className="qv-main-img"
+                      initial={{ opacity: 0, scale: 0.97 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 1.02 }}
+                      transition={{ duration: 0.3, ease: LUX_EASE }}
+                    />
+                  ) : (
+                    <div key="empty" className="ph-tile qv-main-img">
+                      <span>Photo pending</span>
+                    </div>
+                  )}
+                </AnimatePresence>
+              )}
               {pct > 0 && <span className="pcard-badge pcard-badge--sale qv-badge">−{pct}%</span>}
             </div>
 
